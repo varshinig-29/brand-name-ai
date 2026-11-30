@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6f2">
+  <meta name="description" content="Find a thoughtful name for your next big idea with Brand Name AI.">
+  <title>Brand Name AI — Find your next great name</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand-lockup" href="#home" aria-label="Brand Name AI home">
+        <span class="brand-mark" aria-hidden="true">✳</span>
+        <span>brand<span class="brand-light">name</span><span class="brand-ai">ai</span></span>
+      </a>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a class="nav-link active" href="#generator">Generator</a>
+        <a class="nav-link" href="#saved">Saved names <span id="saved-count" class="saved-count">0</span></a>
+      </nav>
+      <a class="topbar-cta" href="#generator">Start naming <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main id="home">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> A little spark for your big idea</p>
+          <h1 id="hero-title">A name that feels<br>like <span>your next chapter.</span></h1>
+          <p class="hero-subtitle">Tell us what you’re building. Get thoughtful brand name ideas, each with a story behind it.</p>
+          <div class="hero-note"><span class="sparkle" aria-hidden="true">✦</span> Made for makers, founders, and dreamers.</div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+          <div class="orbit-core"><span>✳</span></div>
+          <span class="float-word word-one">origin</span>
+          <span class="float-word word-two">bloom</span>
+          <span class="float-word word-three">wonder</span>
+          <span class="float-star star-one">✦</span><span class="float-star star-two">✧</span>
+        </div>
+      </section>
+
+      <section id="generator" class="workspace" aria-labelledby="generator-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow section-eyebrow">Your naming studio</p>
+            <h2 id="generator-heading">Let’s find your name</h2>
+          </div>
+          <div id="mode-badge" class="mode-badge" aria-live="polite"><span class="mode-dot"></span> Checking mode…</div>
+        </div>
+
+        <div class="workspace-grid">
+          <form id="generator-form" class="form-card">
+            <div class="form-card-heading">
+              <span class="step-number">01</span>
+              <div><h3>Tell us about your idea</h3><p>A few details help us find the right feel.</p></div>
+            </div>
+
+            <label for="category">Business category <span class="required">*</span></label>
+            <div class="select-wrap">
+              <select id="category" name="category" required>
+                <option value="" selected disabled>Choose a category</option>
+                <option>Clothing</option><option>Restaurant</option><option>Technology</option>
+                <option>Education</option><option>Beauty</option><option>Healthcare</option>
+                <option>Electronics</option><option>Sports</option><option>Other</option>
+              </select><span class="select-chevron" aria-hidden="true">⌄</span>
+            </div>
+
+            <label for="description">Describe your business <span class="required">*</span></label>
+            <textarea id="description" name="description" rows="3" maxlength="600" required placeholder="What will you offer? What makes it special?"></textarea>
+
+            <label for="keywords">Keywords <span class="optional">Optional</span></label>
+            <input id="keywords" name="keywords" maxlength="220" placeholder="e.g. handmade, calm, local">
+            <p class="field-hint">Separate a few words with commas.</p>
+
+            <label for="audience">Who is it for? <span class="optional">Optional</span></label>
+            <input id="audience" name="audience" maxlength="180" placeholder="e.g. busy students, new parents">
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="style">Name style</label>
+                <div class="select-wrap">
+                  <select id="style" name="style">
+                    <option>Modern</option><option>Classic</option><option>Premium</option><option>Creative</option>
+                  </select><span class="select-chevron" aria-hidden="true">⌄</span>
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="count">How many?</label>
+                <div class="select-wrap">
+                  <select id="count" name="count">
+                    <option value="5">5 ideas</option><option value="6" selected>6 ideas</option>
+                    <option value="8">8 ideas</option><option value="10">10 ideas</option>
+                  </select><span class="select-chevron" aria-hidden="true">⌄</span>
+                </div>
+              </div>
+            </div>
+
+            <button id="generate-button" class="generate-button" type="submit">
+              <span class="button-sparkle" aria-hidden="true">✦</span><span>Generate name ideas</span><span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+            <p class="privacy-note"><span aria-hidden="true">⌑</span> Your API key stays on the server. Ideas are starting points, not legal checks.</p>
+          </form>
+
+          <section class="results-panel" aria-labelledby="results-heading">
+            <div class="results-heading-row">
+              <div><p class="eyebrow section-eyebrow">The good stuff</p><h3 id="results-heading">Your name ideas</h3></div>
+              <span id="result-total" class="result-total">0 ideas</span>
+            </div>
+            <div id="notice" class="notice" role="status" hidden></div>
+            <div id="results-empty" class="empty-state">
+              <div class="empty-illustration" aria-hidden="true"><span>✳</span><i>✦</i></div>
+              <h4>Your next big name is waiting.</h4>
+              <p>Fill in a few details and your ideas will appear right here.</p>
+              <div class="empty-line"></div>
+              <span class="empty-caption">GOOD THINGS START WITH A NAME</span>
+            </div>
+            <div id="results-grid" class="results-grid" aria-live="polite"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="saved" class="saved-section" aria-labelledby="saved-heading">
+        <div class="saved-heading-row">
+          <div><p class="eyebrow section-eyebrow">Your shortlist</p><h2 id="saved-heading">Saved names <span id="saved-heading-count">(0)</span></h2></div>
+          <p class="saved-intro">Keep the ones you want to remember.</p>
+        </div>
+        <div id="saved-empty" class="saved-empty"><span class="saved-heart" aria-hidden="true">♡</span><span>Your favourites will live here.</span></div>
+        <div id="saved-list" class="saved-list"></div>
+      </section>
+
+      <section class="closing-note" aria-label="Project note">
+        <div class="closing-star" aria-hidden="true">✳</div>
+        <p>Great names open doors. <span>Make yours memorable.</span></p>
+        <a href="#generator" aria-label="Back to name generator">↑</a>
+      </section>
+    </main>
+
+    <footer class="footer"><span>© 2026 Brand Name AI</span><span>Built for the next big idea <span class="footer-heart">♥</span></span></footer>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
