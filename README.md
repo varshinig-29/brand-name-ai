@@ -156,3 +156,10 @@ The checks cover demo generation, category handling, empty form validation, dupl
 - Add user accounts if the project needs separate favourites for multiple people.
 
 These are future ideas; this mini-project does not currently claim trademark or domain availability.
+
+
+## Publish a demo on Render
+
+The repository includes a `render.yaml` Blueprint for deploying this Flask app as a public Render web service. Connect Render to the GitHub repository, create a new Blueprint from `render.yaml`, and use the free plan. The app starts in Demo mode unless `AI_API_KEY` is added as a secret in the Render dashboard. Do not upload `.env` or commit API keys.
+
+**Free-tier limits:** Render free services sleep after 15 minutes without traffic and can take about a minute to wake. Free web services have an ephemeral filesystem, so SQLite favourites can be lost when the service sleeps, restarts, or redeploys. A persistent disk requires paid compute. Keep this deployment as a demo; use persistent storage before relying on saved favourites.
