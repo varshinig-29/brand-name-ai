@@ -187,7 +187,9 @@ async function showMode() {
     modeBadge.replaceChildren();
     const dot = document.createElement("span");
     dot.className = "mode-dot";
-    modeBadge.append(dot, document.createTextNode(data.ai_configured ? "AI mode" : "Demo mode · API key not set"));
+    const aiLabel = data.ai_configured ? "AI mode" : "Demo mode · API key not set";
+    const storageLabel = data.favorites_storage || "SQLite";
+    modeBadge.append(dot, document.createTextNode(`${aiLabel} · Favorites: ${storageLabel}`));
     modeBadge.classList.toggle("ai-mode", data.ai_configured);
   } catch (_error) {
     modeBadge.textContent = "Server unavailable";
