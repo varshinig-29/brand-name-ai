@@ -22,6 +22,41 @@ load_dotenv(BASE_DIR / ".env")
 app = Flask(__name__)
 app.config["JSON_SORT_KEYS"] = False
 DATABASE_PATH = BASE_DIR / "database" / "brand_names.db"
+FAVORITE_COLUMNS = "id, name, meaning, description, fit, category, created_at"
+
+
+def favorites_storage_mode() -> str:
+    """Choose Supabase when fully configured; otherwise keep local SQLite mode."""
+    url = os.getenv("SUPABASE_URL", "").strip()
+    key = (os.getenv("SUPABASE_PUBLISHABLE_KEY") or os.getenv("SUPABASE_ANON_KEY") or "").strip()
+    if url and key:
+        return "supabase"
+    if not url and not key:
+        return "sqlite"
+    return "misconfigured"
+
+
+_supabase_client = None
+_supabase_client_credentials = None
+
+
+def get_supabase_client():
+    """Create a cached Supabase client using the project's publishable key."""
+    global _supabase_client, _supabase_client_credentials
+    url = os.getenv("SUPABASE_URL", "").strip()
+    key = (os.getenv("SUPABASE_PUBLISHABLE_KEY") or os.getenv("SUPABASE_ANON_KEY") or "").strip()
+    if not url or not key:
+        raise RuntimeError("Set both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to use Supabase storage.")
+
+    credentials = (url, key)
+    if _supabase_client is None or _supabase_client_credentials != credentials:
+        try:
+            from supabase import create_client
+        except ImportError as error:
+            raise RuntimeError("Install the project requirements to enable Supabase storage.") from error
+        _supabase_client = create_client(url, key)
+        _supabase_client_credentials = credentials
+    return _supabase_client
 
 
 def get_db_connection() -> sqlite3.Connection:
@@ -33,7 +68,9 @@ def get_db_connection() -> sqlite3.Connection:
 
 
 def initialize_database() -> None:
-    """Create the favourites table the first time the application runs."""
+    """Create the local favourites table when the app is using SQLite."""
+    if favorites_storage_mode() != "sqlite":
+        return
     with closing(get_db_connection()) as connection:
         with connection:
             connection.execute(
@@ -204,7 +241,14 @@ def home():
 @app.get("/api/status")
 def api_status():
     configured = bool(os.getenv("AI_API_KEY", "").strip())
-    return jsonify({"mode": "AI" if configured else "Demo", "ai_configured": configured})
+    storage_mode = favorites_storage_mode()
+    return jsonify(
+        {
+            "mode": "AI" if configured else "Demo",
+            "ai_configured": configured,
+            "favorites_storage": "Supabase" if storage_mode == "supabase" else "SQLite" if storage_mode == "sqlite" else "Configuration error",
+        }
+    )
 
 
 @app.post("/api/generate")
@@ -239,10 +283,25 @@ def generate_names():
 
 @app.get("/api/favorites")
 def list_favorites():
-    with closing(get_db_connection()) as connection:
-        rows = connection.execute(
-            "SELECT id, name, meaning, description, fit, category, created_at FROM favorites ORDER BY id DESC"
-        ).fetchall()
+    try:
+        if favorites_storage_mode() == "misconfigured":
+            raise RuntimeError("Set both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY, or remove both to use SQLite.")
+        if favorites_storage_mode() == "supabase":
+            response = (
+                get_supabase_client()
+                .table("favorites")
+                .select(FAVORITE_COLUMNS)
+                .order("id", desc=True)
+                .execute()
+            )
+            rows = response.data or []
+        else:
+            with closing(get_db_connection()) as connection:
+                rows = connection.execute(
+                    f"SELECT {FAVORITE_COLUMNS} FROM favorites ORDER BY id DESC"
+                ).fetchall()
+    except Exception:
+        return jsonify({"error": "Could not load saved names. Check the Supabase settings and run database/supabase_schema.sql, or use local SQLite."}), 503
     return jsonify({"favorites": [dict(row) for row in rows]})
 
 
@@ -253,28 +312,64 @@ def add_favorite():
     if any(not str(item.get(key, "")).strip() for key in required):
         return jsonify({"error": "This suggestion is missing information and could not be saved."}), 400
     try:
-        with closing(get_db_connection()) as connection:
-            with connection:
-                cursor = connection.execute(
-                    """INSERT INTO favorites (name, meaning, description, fit, category)
-                       VALUES (?, ?, ?, ?, ?)""",
-                    tuple(str(item[key]).strip()[:260] for key in required),
-                )
-            row = connection.execute(
-                "SELECT id, name, meaning, description, fit, category, created_at FROM favorites WHERE id = ?",
-                (cursor.lastrowid,),
-            ).fetchone()
+        if favorites_storage_mode() == "misconfigured":
+            raise RuntimeError("Set both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY, or remove both to use SQLite.")
+        values = {key: str(item[key]).strip()[:260] for key in required}
+        if favorites_storage_mode() == "supabase":
+            response = (
+                get_supabase_client()
+                .table("favorites")
+                .insert(values)
+                .select(FAVORITE_COLUMNS)
+                .execute()
+            )
+            row = (response.data or [None])[0]
+            if row is None:
+                raise RuntimeError("Supabase did not return the saved name.")
+        else:
+            with closing(get_db_connection()) as connection:
+                with connection:
+                    cursor = connection.execute(
+                        """INSERT INTO favorites (name, meaning, description, fit, category)
+                           VALUES (?, ?, ?, ?, ?)""",
+                        tuple(values[key] for key in required),
+                    )
+                row = connection.execute(
+                    f"SELECT {FAVORITE_COLUMNS} FROM favorites WHERE id = ?",
+                    (cursor.lastrowid,),
+                ).fetchone()
     except sqlite3.IntegrityError:
         return jsonify({"error": "That name is already in your saved list."}), 409
+    except Exception as error:
+        if getattr(error, "code", None) == "23505" or "duplicate key" in str(error).lower():
+            return jsonify({"error": "That name is already in your saved list."}), 409
+        return jsonify({"error": "Could not save this name. Check the Supabase settings and database schema."}), 503
     return jsonify({"favorite": dict(row)}), 201
 
 
 @app.delete("/api/favorites/<int:favorite_id>")
 def delete_favorite(favorite_id: int):
-    with closing(get_db_connection()) as connection:
-        with connection:
-            cursor = connection.execute("DELETE FROM favorites WHERE id = ?", (favorite_id,))
-    if cursor.rowcount == 0:
+    try:
+        if favorites_storage_mode() == "misconfigured":
+            raise RuntimeError("Set both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY, or remove both to use SQLite.")
+        if favorites_storage_mode() == "supabase":
+            response = (
+                get_supabase_client()
+                .table("favorites")
+                .delete()
+                .eq("id", favorite_id)
+                .select("id")
+                .execute()
+            )
+            deleted = bool(response.data)
+        else:
+            with closing(get_db_connection()) as connection:
+                with connection:
+                    cursor = connection.execute("DELETE FROM favorites WHERE id = ?", (favorite_id,))
+            deleted = cursor.rowcount > 0
+    except Exception:
+        return jsonify({"error": "Could not remove this name. Check the Supabase settings and database schema."}), 503
+    if not deleted:
         return jsonify({"error": "Saved name not found."}), 404
     return jsonify({"message": "Saved name removed."})
 
